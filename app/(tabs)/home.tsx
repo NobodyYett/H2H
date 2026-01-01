@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { Screen } from '../../src/components/Screen';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -15,7 +16,14 @@ export default function HomeScreen() {
   const { colors, colorScheme } = useTheme();
   const setActiveCategory = useAppStore(state => state.setActiveCategory);
   const setCategoryProgress = useAppStore(state => state.setCategoryProgress);
-  const [batteryLevel, setBatteryLevel] = useState<BatteryLevel>(null);
+  const batteryLevel = useAppStore(state => state.batteryLevel);
+  const setBatteryLevel = useAppStore(state => state.setBatteryLevel);
+  const humanHours = useAppStore(state => state.humanHours);
+  const addConnection = useAppStore(state => state.addConnection);
+  
+  const [showModal, setShowModal] = React.useState(false);
+  const [connectionName, setConnectionName] = React.useState('');
+  const [connectionFeeling, setConnectionFeeling] = React.useState('');
 
   const dailyPrompt = getDailyPrompt();
 
@@ -31,6 +39,30 @@ export default function HomeScreen() {
 
   const handleSettings = () => {
     router.push('/settings');
+  };
+
+  const handleAddHumanHour = () => {
+    setShowModal(true);
+  };
+
+  const handleSaveConnection = () => {
+    if (connectionName.trim()) {
+      addConnection({
+        name: connectionName.trim(),
+        feeling: connectionFeeling.trim() || undefined,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowModal(false);
+      setConnectionName('');
+      setConnectionFeeling('');
+    } else {
+      Alert.alert('Please enter a name', 'Who did you connect with?');
+    }
+  };
+
+  const handleBatterySelect = (level: BatteryLevel) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setBatteryLevel(level);
   };
 
   const batteryOptions = [
@@ -85,7 +117,7 @@ export default function HomeScreen() {
                       : (isDark ? '#2A2A2E' : '#E5E7EB')
                   }
                 ]}
-                onPress={() => setBatteryLevel(option.level)}
+                onPress={() => handleBatterySelect(option.level)}
                 activeOpacity={0.7}
               >
                 <Text style={styles.batteryEmoji}>{option.emoji}</Text>
@@ -128,11 +160,22 @@ export default function HomeScreen() {
             borderColor: isDark ? '#1F1F23' : colors.border 
           }
         ]}>
-          <Text style={[styles.humanHoursLabel, { color: isDark ? '#6B7280' : colors.text2 }]}>
-            HUMAN HOURS
-          </Text>
+          <View style={styles.humanHoursHeader}>
+            <Text style={[styles.humanHoursLabel, { color: isDark ? '#6B7280' : colors.text2 }]}>
+              HUMAN HOURS
+            </Text>
+            <TouchableOpacity 
+              style={[styles.addButton, { borderColor: isDark ? '#1F1F23' : colors.border }]}
+              onPress={handleAddHumanHour}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.addButtonText, { color: isDark ? '#9CA3AF' : colors.text }]}>
+                +
+              </Text>
+            </TouchableOpacity>
+          </View>
           <Text style={[styles.humanHoursValue, { color: isDark ? '#FFFFFF' : colors.text }]}>
-            3
+            {humanHours}
           </Text>
           <Text style={[styles.humanHoursSubtext, { color: isDark ? '#4B5563' : colors.text2 }]}>
             deep connections this month
@@ -143,6 +186,71 @@ export default function HomeScreen() {
           <PrimaryButton title="Start a session" onPress={handleStartSession} />
         </View>
       </ScrollView>
+
+      <Modal
+        visible={showModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowModal(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: isDark ? '#000000' : colors.bg }]}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={() => setShowModal(false)}>
+              <Text style={[styles.modalCancel, { color: isDark ? '#6B7280' : colors.text2 }]}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+            <Text style={[styles.modalTitle, { color: isDark ? '#E5E7EB' : colors.text }]}>
+              Add Connection
+            </Text>
+            <TouchableOpacity onPress={handleSaveConnection}>
+              <Text style={styles.modalSave}>Save</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.modalContent}>
+            <Text style={[styles.inputLabel, { color: isDark ? '#9CA3AF' : colors.text }]}>
+              Who did you connect with?
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                { 
+                  backgroundColor: isDark ? '#1F1F23' : colors.surface,
+                  color: isDark ? '#E5E7EB' : colors.text,
+                  borderColor: isDark ? '#2A2A2E' : colors.border
+                }
+              ]}
+              value={connectionName}
+              onChangeText={setConnectionName}
+              placeholder="Name or relationship"
+              placeholderTextColor={isDark ? '#4B5563' : '#9CA3AF'}
+              autoFocus
+            />
+
+            <Text style={[styles.inputLabel, { color: isDark ? '#9CA3AF' : colors.text, marginTop: 24 }]}>
+              How did it feel?
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                styles.textArea,
+                { 
+                  backgroundColor: isDark ? '#1F1F23' : colors.surface,
+                  color: isDark ? '#E5E7EB' : colors.text,
+                  borderColor: isDark ? '#2A2A2E' : colors.border
+                }
+              ]}
+              value={connectionFeeling}
+              onChangeText={setConnectionFeeling}
+              placeholder="Optional reflection..."
+              placeholderTextColor={isDark ? '#4B5563' : '#9CA3AF'}
+              multiline
+              numberOfLines={4}
+            />
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -252,25 +360,86 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     padding: 24,
-    alignItems: 'center',
     marginBottom: 40,
+  },
+  humanHoursHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
   },
   humanHoursLabel: {
     fontSize: 10,
     fontWeight: '600',
     letterSpacing: 1.5,
-    marginBottom: 12,
+  },
+  addButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  addButtonText: {
+    fontSize: 20,
+    fontWeight: '300',
   },
   humanHoursValue: {
     fontSize: 56,
     fontWeight: '200',
+    textAlign: 'center',
     marginBottom: 4,
   },
   humanHoursSubtext: {
     fontSize: 13,
     fontWeight: '300',
+    textAlign: 'center',
   },
   actions: {
     marginBottom: spacing.lg,
+  },
+  modalContainer: {
+    flex: 1,
+    paddingTop: 60,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+  },
+  modalCancel: {
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  modalSave: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#8B5CF6',
+  },
+  modalContent: {
+    padding: 24,
+  },
+  inputLabel: {
+    fontSize: 15,
+    fontWeight: '400',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    fontWeight: '300',
+  },
+  textArea: {
+    height: 100,
+    textAlignVertical: 'top',
   },
 });

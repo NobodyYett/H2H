@@ -10,11 +10,21 @@ import { spacing, typography } from '../../src/theme/tokens';
 
 export default function SavedScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, colorScheme } = useTheme();
   const savedPromptIds = useAppStore(state => state.savedPromptIds);
+  const getPromptNote = useAppStore(state => state.getPromptNote);
+
+  const isDark = colorScheme === 'dark';
 
   const savedPrompts = Array.from(savedPromptIds)
-    .map(id => getPromptById(id))
+    .map(id => {
+      const prompt = getPromptById(id);
+      if (!prompt) return null;
+      return {
+        ...prompt,
+        note: getPromptNote(id),
+      };
+    })
     .filter(Boolean);
 
   const handlePromptPress = (id: string) => {
@@ -23,11 +33,13 @@ export default function SavedScreen() {
 
   if (savedPrompts.length === 0) {
     return (
-      <Screen>
+      <Screen style={{ backgroundColor: isDark ? '#000000' : colors.bg }}>
         <View style={styles.container}>
-          <Text style={[styles.title, { color: colors.text }]}>Saved Prompts</Text>
+          <Text style={[styles.title, { color: isDark ? '#E5E7EB' : colors.text }]}>
+            Saved Prompts
+          </Text>
           <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: colors.text2 }]}>
+            <Text style={[styles.emptyText, { color: isDark ? '#6B7280' : colors.text2 }]}>
               No saved prompts yet.{'\n'}
               Tap the star during a session to save prompts.
             </Text>
@@ -38,9 +50,11 @@ export default function SavedScreen() {
   }
 
   return (
-    <Screen>
+    <Screen style={{ backgroundColor: isDark ? '#000000' : colors.bg }}>
       <View style={styles.container}>
-        <Text style={[styles.title, { color: colors.text }]}>Saved Prompts</Text>
+        <Text style={[styles.title, { color: isDark ? '#E5E7EB' : colors.text }]}>
+          Saved Prompts
+        </Text>
         <FlatList
           data={savedPrompts}
           keyExtractor={item => item!.id}
@@ -52,6 +66,25 @@ export default function SavedScreen() {
                 onPress={() => handlePromptPress(item!.id)}
                 compact
               />
+              {item!.note && (
+                <View style={[
+                  styles.notePreview,
+                  { 
+                    backgroundColor: isDark ? '#1F1F23' : colors.surface,
+                    borderColor: isDark ? '#2A2A2E' : colors.border 
+                  }
+                ]}>
+                  <Text style={[styles.noteLabel, { color: isDark ? '#6B7280' : colors.text2 }]}>
+                    NOTE
+                  </Text>
+                  <Text 
+                    style={[styles.noteText, { color: isDark ? '#9CA3AF' : colors.text }]}
+                    numberOfLines={2}
+                  >
+                    {item!.note}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
           showsVerticalScrollIndicator={false}
@@ -68,15 +101,33 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   title: {
-    fontSize: typography.h1.fontSize,
-    fontWeight: typography.h1.fontWeight,
+    fontSize: 28,
+    fontWeight: '300',
     marginBottom: spacing.lg,
+    letterSpacing: 0.5,
   },
   list: {
     paddingBottom: spacing.xl,
   },
   item: {
     marginBottom: spacing.md,
+  },
+  notePreview: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  noteLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    letterSpacing: 1.2,
+    marginBottom: 6,
+  },
+  noteText: {
+    fontSize: 14,
+    fontWeight: '300',
+    lineHeight: 20,
   },
   emptyContainer: {
     flex: 1,
@@ -88,5 +139,6 @@ const styles = StyleSheet.create({
     fontSize: typography.body.fontSize,
     textAlign: 'center',
     lineHeight: 24,
+    fontWeight: '300',
   },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Share, Alert } from 'react-native';
+import { View, Text, StyleSheet, Share, Alert, Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Screen } from '../../src/components/Screen';
-import { PromptCard } from '../../src/components/PromptCard';
 import { IconButton } from '../../src/components/IconButton';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAppStore } from '../../src/store/useAppStore';
@@ -9,18 +9,20 @@ import { getPromptsByCategory, categoryInfo } from '../../src/data/prompts';
 import { spacing, typography } from '../../src/theme/tokens';
 
 export default function SessionScreen() {
-  const { colors } = useTheme();
+  const { colors, colorScheme } = useTheme();
   const activeCategory = useAppStore(state => state.activeCategory);
   const categoryProgress = useAppStore(state => state.categoryProgress);
   const toggleSaved = useAppStore(state => state.toggleSaved);
   const isSaved = useAppStore(state => state.isSaved);
   const setCategoryProgress = useAppStore(state => state.setCategoryProgress);
 
+  const isDark = colorScheme === 'dark';
+
   if (!activeCategory) {
     return (
-      <Screen>
+      <Screen style={{ backgroundColor: isDark ? '#000000' : colors.bg }}>
         <View style={styles.emptyContainer}>
-          <Text style={[styles.emptyText, { color: colors.text2 }]}>
+          <Text style={[styles.emptyText, { color: isDark ? '#6B7280' : colors.text2 }]}>
             Choose a category to start a session.
           </Text>
         </View>
@@ -34,6 +36,7 @@ export default function SessionScreen() {
   const isCurrentSaved = isSaved(currentPrompt.id);
 
   const handleNext = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (currentIndex < prompts.length - 1) {
       setCategoryProgress(activeCategory, currentIndex + 1);
     } else {
@@ -52,20 +55,38 @@ export default function SessionScreen() {
   };
 
   const handleToggleSave = () => {
+    Haptics.notificationAsync(
+      isCurrentSaved 
+        ? Haptics.NotificationFeedbackType.Warning
+        : Haptics.NotificationFeedbackType.Success
+    );
     toggleSaved(currentPrompt.id);
   };
 
   return (
-    <Screen>
+    <Screen style={{ backgroundColor: isDark ? '#000000' : colors.bg }}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={[styles.categoryLabel, { color: colors.text2 }]}>
-            {categoryInfo[activeCategory].title} • {currentIndex + 1}/{prompts.length}
+          <Text style={[styles.categoryLabel, { color: isDark ? '#6B7280' : colors.text2 }]}>
+            {categoryInfo[activeCategory].title.toUpperCase()} • {currentIndex + 1}/{prompts.length}
           </Text>
         </View>
 
         <View style={styles.cardContainer}>
-          <PromptCard question={currentPrompt.question} />
+          <View style={[
+            styles.promptCard,
+            { 
+              backgroundColor: isDark ? 'transparent' : colors.surface,
+              borderColor: isDark ? '#1F1F23' : colors.border 
+            }
+          ]}>
+            <Text style={[
+              styles.question,
+              { color: isDark ? '#E5E7EB' : colors.text }
+            ]}>
+              {currentPrompt.question}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.actions}>
@@ -90,17 +111,39 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: spacing.xl,
+    marginTop: spacing.md,
   },
   categoryLabel: {
-    fontSize: typography.small.fontSize,
+    fontSize: 10,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.5,
   },
   cardContainer: {
     flex: 1,
     justifyContent: 'center',
     marginBottom: spacing.xl,
+  },
+  promptCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 32,
+    minHeight: 280,
+    justifyContent: 'center',
+  },
+  question: {
+    fontSize: 22,
+    fontWeight: '400',
+    lineHeight: 36,
+    textAlign: 'center',
+    letterSpacing: 0.3,
+    ...Platform.select({
+      ios: {
+        fontFamily: 'Georgia',
+      },
+      android: {
+        fontFamily: 'serif',
+      },
+    }),
   },
   actions: {
     flexDirection: 'row',
@@ -116,5 +159,6 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: typography.body.fontSize,
     textAlign: 'center',
+    fontWeight: '300',
   },
 });
